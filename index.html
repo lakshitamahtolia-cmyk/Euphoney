@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Euphoney - The Ultimate Piano Ecosystem</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,400&family=Raleway:wght@800&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Force browser viewports to lock out horizontal overflow layout mechanics */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            overflow-x: hidden;
+        }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #07050b; 
+            color: #ffffff;
+        }
+        .serif-font {
+            font-family: 'Playfair Display', serif;
+        }
+        .brand-font {
+            font-family: 'Raleway', sans-serif;
+        }
+        .apple-glass {
+            background: rgba(15, 12, 24, 0.65);
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            border: 1px solid rgba(157, 78, 221, 0.2);
+        }
+        .accent-glow {
+            box-shadow: 0 0 80px -25px rgba(157, 78, 221, 0.35);
+        }
+        #notes-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+    </style>
+</head>
+<body class="overflow-x-hidden min-h-screen flex flex-col justify-between relative selection:bg-[#9d4edd]/30">
+
+    <canvas id="notes-canvas"></canvas>
+
+    <div class="absolute inset-0 overflow-hidden pointer-events-none z-0">
+        <div class="absolute top-[-20%] left-[-10%] w-[700px] h-[700px] bg-[#9d4edd]/15 rounded-full blur-[160px]"></div>
+        <div class="absolute top-[40%] right-[-15%] w-[600px] h-[600px] bg-[#5a189a]/15 rounded-full blur-[140px]"></div>
+        <div class="absolute bottom-[-10%] left-[20%] w-[500px] h-[500px] bg-[#7b2cbf]/10 rounded-full blur-[150px]"></div>
+    </div>
+
+    <div class="relative z-10 min-h-screen flex flex-col justify-between w-full">
+        
+        <nav class="sticky top-0 z-50 apple-glass border-b border-[#9d4edd]/15 py-4 px-6 md:px-12 flex justify-between items-center">
+            <h1 class="brand-font text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-purple-200 to-purple-400 bg-clip-text text-transparent uppercase select-none">
+                euphoney<span class="text-[#9d4edd]">.</span>
+            </h1>
+            <div id="nav-cta"></div>
+        </nav>
+
+        <header class="relative max-w-5xl mx-auto pt-24 pb-16 px-6 text-center">
+            <span id="phase-badge" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold bg-[#1a1429] border border-[#9d4edd]/40 tracking-wider text-purple-300 mb-8 uppercase">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#c77dff] animate-ping"></span> Connecting to server...
+            </span>
+            <h1 class="serif-font text-5xl md:text-7xl font-semibold tracking-tight leading-tight mb-6 bg-gradient-to-b from-white via-purple-100 to-[#b577e6] bg-clip-text text-transparent">
+                The ultimate piano ecosystem. <br><span class="italic font-normal">Learn, play, compete, and connect.</span>
+            </h1>
+            <p class="text-base md:text-lg text-purple-200/70 max-w-2xl mx-auto mb-10 font-normal tracking-wide leading-relaxed">
+                Welcome to the next generation of digital piano. Create an account below to unlock access to our early beta test before the limited server slots fill up.
+            </p>
+
+            <div id="access-card" class="max-w-md mx-auto apple-glass p-8 rounded-[2rem] accent-glow transition-all duration-500 text-left"></div>
+        </header>
+
+        <main class="max-w-5xl mx-auto px-6 py-12 w-full">
+            <div class="text-center mb-24">
+                <span class="text-xs font-bold tracking-widest text-[#9d4edd] uppercase block mb-2">Next-Gen Architecture</span>
+                <h2 class="serif-font text-3xl md:text-5xl font-semibold tracking-tight text-white mb-6">Explore the Feature Suite</h2>
+                <p class="text-sm md:text-base text-purple-200/60 max-w-2xl mx-auto font-light leading-relaxed">
+                    Here is a glimpse into the Euphoney experience. Please note that the application is currently in active development. Therefore, some of these early preview screenshots may differ slightly from the final product.
+                </p>
+            </div>
+            
+            <div id="features-stack" class="space-y-32"></div>
+        </main>
+
+        <footer class="py-8 px-6 border-t border-white/5 bg-[#050307] text-center text-xs text-purple-200/40 tracking-wide flex flex-col items-center gap-4">
+            <p class="max-w-3xl mx-auto text-[10px] md:text-xs text-purple-200/30 leading-relaxed">
+                Disclaimer: The images displayed above feature actual in-app screenshots. However, some visual elements may have been composited or populated with placeholder data for illustrative purposes.
+            </p>
+            <div>&copy; 2026 Euphoney. All rights reserved.</div>
+        </footer>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getDatabase, ref, onValue, get, set, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        // --- 1. FIREBASE CONFIGURATION ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyDBdTrRZ7U_Pmr82rMrt58aloRQ9BED7Ys",
+            authDomain: "euphoney-web.firebaseapp.com",
+            projectId: "euphoney-web",
+            storageBucket: "euphoney-web.firebasestorage.app",
+            messagingSenderId: "266521182145",
+            appId: "1:266521182145:web:5008eb73507a8c5a25b940"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getDatabase(app);
+
+        // --- 2. CONFIGURABLE SYSTEM STATE ---
+        const state = {
+            discordUrl: "https://discord.gg/JuhacANNUy", 
+            maxSlots: 20,
+            features: [
+                {
+                    id: 1,
+                    tag: "📱 1. The Social Feed (Home Menu)",
+                    title: "Your Stage. Your Community.",
+                    description: "Connect with a global network of piano players right from your homepage. Share your progress, discover fresh arrangements, and find your inspiration.",
+                    bullets: [
+                        "<strong>Curated Content Feeds:</strong> Explore what’s trending or what's local by switching easily between Popular, Latest, All time, and Nearby filters.",
+                        "<strong>Showcase Your Performance:</strong> Post videos of your piano covers, original compositions, or daily practice milestones."
+                    ],
+                    orientation: "portrait",
+                    image: "https://i.postimg.cc/1zv3pTBM/Screenshot-2026-06-03-002331.png"
+                },
+                {
+                    id: 2,
+                    tag: "💬 2. Polyphony (Direct Messaging)",
+                    title: "Unrestricted, Limitless Conversations",
+                    description: "Take your conversations deeper with Polyphony. Unlike legacy apps that limit your chats or put communication behind paywalls, we believe in free flow of ideas.",
+                    bullets: [
+                        "<strong>Zero Chat Limits:</strong> Chat 1-on-1 with friends and collaborate infinitely. No arbitrary restrictions on your messages.",
+                        "<strong>Active Quick-Bar:</strong> Easily see active connections or stories right at the top of your inbox layout to jump back into conversations instantly."
+                    ],
+                    orientation: "portrait",
+                    image: "https://i.postimg.cc/VsWmM2NN/Screenshot-2026-06-03-013413.png"
+                },
+                {
+                    id: 3,
+                    tag: "🎓 3. Gamified Piano Learning (Learn Menu)",
+                    title: "Learning Piano Has Never Been This Fun",
+                    description: "Ditch the dry, old-school tutorials. Master the keys through our built in library with different modes to learn with an immersive, gamified experience that moves at your pace.",
+                    bullets: [
+                        "<strong>Expansive Song Library:</strong> Browse and filter through curated genres like Anime and more to practice songs you actually love.",
+                        "<strong>Tailored Visual Learning Modes:</strong> Choose how you read music. Play using an intuitive Waterfall layout or a rhythmic Note Fall drop."
+                    ],
+                    orientation: "landscape",
+                    image: "https://i.postimg.cc/mktjb0p4/Screenshot-2026-06-03-002511.png"
+                },
+                {
+                    id: 4,
+                    tag: "🎮 4. Gaming Piano (Play Menu)",
+                    title: "Ultra-Smooth, Bug-Free Multiplayer",
+                    description: "Experience a modern multiplayer engine built for precision. Vibe with friends or compete on leaderboards without the frustrating lag spikes and bugs of older platforms.",
+                    bullets: [
+                        "<strong>RESONATE (Multiplayer Jam Rooms):</strong> Hang out with friends, activate live voice chat, and play an interactive virtual piano together with flawless real-time sync.",
+                        "<strong>ANTIPHONY (Competitive PVP):</strong> Go head-to-head against other players online. Dominate the ranks and collect coins to unlock exciting in-app surprises!"
+                    ],
+                    orientation: "portrait",
+                    image: "https://i.postimg.cc/SxWrNLdM/Screenshot-2026-06-03-002559.png"
+                },
+                {
+                    id: 5,
+                    tag: "👥 5. Cults (The Community Server Hub)",
+                    title: "Find Your Tribe. Build Your Circle.",
+                    description: "Think of Cults as your built-in Community. It is a powerful space dedicated to micro-communities where like-minded musicians or non musicians with a unique community gather.",
+                    bullets: [
+                        "<strong>Join or Run Custom Circles:</strong> Create your own specialized group or browse open hubs based on specific genres, skill groups, or regions.",
+                        "<strong>Live Metrics & Updates:</strong> Track your community's growth with live member counts, unique cult symbol, and built-in notifications."
+                    ],
+                    orientation: "portrait",
+                    image: "https://i.postimg.cc/L5ctmhZ4/Screenshot-2026-06-03-002917.png"
+                }
+            ]
+        };
+
+        // --- 3. LIVE DB TRANSACTION LISTENER ---
+        const slotCounterRef = ref(db, 'slot_counter');
+        onValue(slotCounterRef, (snapshot) => {
+            const count = snapshot.exists() ? snapshot.val() : 0;
+            const slotsLeft = Math.max(0, state.maxSlots - count);
+            
+            onAuthStateChanged(auth, (user) => {
+                renderInterface(slotsLeft, user);
+            });
+        }, (error) => {
+            console.error("Database sync failed:", error);
+        });
+
+        // --- 4. FORM AND AUTHENTICATION ENGINE ---
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const emailInput = document.getElementById('auth-email');
+            const passwordInput = document.getElementById('auth-password');
+            const errorElement = document.getElementById('auth-error');
+
+            if (!emailInput || !passwordInput || !errorElement) return;
+
+            const email = emailInput.value.trim();
+            const password = passwordInput.value;
+            errorElement.textContent = "";
+
+            if (password.length < 8) {
+                errorElement.textContent = "Password must be at least 8 characters long.";
+                return;
+            }
+
+            get(slotCounterRef).then((snapshot) => {
+                const currentCount = snapshot.exists() ? snapshot.val() : 0;
+                if (currentCount >= state.maxSlots) {
+                    alert("Registration closed! All slots have been populated.");
+                    return;
+                }
+
+                createUserWithEmailAndPassword(auth, email, password)
+                    .then((userCredential) => {
+                        const user = userCredential.user;
+                        const userRecordRef = ref(db, 'beta_users/' + user.uid);
+                        
+                        return set(userRecordRef, {
+                            email: user.email,
+                            registeredAt: serverTimestamp()
+                        }).then(() => {
+                            return runTransaction(slotCounterRef, (currentData) => {
+                                return (currentData || 0) + 1;
+                            });
+                        });
+                    })
+                    .catch((error) => {
+                        errorElement.textContent = error.message;
+                    });
+            }).catch(() => {
+                errorElement.textContent = "A secure connection error occurred. Please try again.";
+            });
+        }
+
+        // --- 5. DATA RENDER PIPELINE ---
+        function renderInterface(slotsLeft, loggedInUser) {
+            const card = document.getElementById('access-card');
+            const navCta = document.getElementById('nav-cta');
+            const phaseBadge = document.getElementById('phase-badge');
+
+            if (!card || !navCta || !phaseBadge) return;
+
+            if (slotsLeft <= 0 && !loggedInUser) {
+                phaseBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-purple-900"></span> Beta Closed`;
+                card.innerHTML = `
+                    <h3 class="serif-font text-lg font-semibold mb-2 text-purple-300 tracking-wide text-center">All Slots Full</h3>
+                    <p class="text-xs text-purple-200/40 leading-relaxed text-center">The registration limit was reached.</p>
+                `;
+                navCta.innerHTML = `<span class="text-xs text-purple-200/30 border border-white/5 px-3 py-1.5 rounded-lg bg-white/5 select-none">Testing Closed</span>`;
+            } else if (loggedInUser) {
+                phaseBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#c77dff] animate-ping"></span> Account Verified`;
+                
+                card.innerHTML = `
+                    <h3 class="serif-font text-xl font-semibold mb-2 text-white">Welcome to Euphoney</h3>
+                    <p class="text-xs text-purple-200/60 mb-6">Your account is successfully registered! While the official beta testing phase has not yet launched, you can still get early access. Join our Discord server and reach out to the developer directly to request an APK and begin testing.</p>
+                    <a href="${state.discordUrl}" target="_blank" class="inline-block text-center w-full bg-[#5865F2] hover:bg-[#4752C4] text-white text-xs font-semibold py-4 px-6 rounded-xl transition duration-300 transform hover:scale-[1.01] shadow-xl shadow-indigo-900/30 uppercase tracking-widest mb-3">
+                        Join Discord for APK
+                    </a>
+                `;
+                navCta.innerHTML = `<a href="${state.discordUrl}" target="_blank" class="bg-[#5865F2] text-white px-4 py-2 rounded-xl text-xs font-semibold tracking-wide hover:bg-[#4752C4] transition capitalize shadow-md shadow-indigo-900/20">Join Discord</a>`;
+            } else {
+                phaseBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#c77dff] animate-ping"></span> Active Phase: Account Registration`;
+                card.innerHTML = `
+                    <h3 class="serif-font text-xl font-semibold mb-1 text-white">Create Account for Access</h3>
+                    <p class="text-xs text-purple-200/50 mb-6">Only <span class="text-[#c77dff] font-bold">${Number(slotsLeft)} slots</span> remaining on the authentication table.</p>
+                    
+                    <form id="auth-form" class="space-y-4">
+                        <div>
+                            <label class="block text-[10px] uppercase font-bold tracking-wider text-purple-300 mb-1">Email Address</label>
+                            <input type="email" id="auth-email" required class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#9d4edd]/50 transition">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] uppercase font-bold tracking-wider text-purple-300 mb-1">Password</label>
+                            <input type="password" id="auth-password" required minlength="8" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#9d4edd]/50 transition">
+                        </div>
+                        <p id="auth-error" class="text-xs text-red-400 font-light mt-1"></p>
+                        <button type="submit" class="w-full bg-[#9d4edd] hover:bg-[#7b2cbf] text-white text-xs font-semibold py-4 rounded-xl transition duration-300 uppercase tracking-widest mt-2">
+                            Register & Claim Slot
+                        </button>
+                    </form>
+                `;
+                navCta.innerHTML = `<span class="text-xs text-purple-200/50 font-medium">${Number(slotsLeft)} Seats Left</span>`;
+                
+                document.getElementById('auth-form').addEventListener('submit', handleFormSubmit);
+            }
+        }
+
+        function renderFeatures() {
+            const stackContainer = document.getElementById('features-stack');
+            if (!stackContainer) return;
+            stackContainer.innerHTML = '';
+
+            state.features.forEach(item => {
+                const isLandscape = item.orientation === 'landscape';
+                const imgFrameClass = isLandscape 
+                    ? "w-full max-w-5xl aspect-[16/10] md:aspect-[21/9] rounded-2xl" 
+                    : "w-full max-w-[420px] aspect-[9/18] rounded-[2.8rem] mx-auto";
+
+                let bulletListHTML = '<ul class="text-left max-w-2xl mx-auto space-y-2 mt-4 text-xs md:text-sm text-purple-200/70 font-light">';
+                item.bullets.forEach(bullet => {
+                    bulletListHTML += `<li class="flex items-start gap-2"><span class="text-[#c77dff] mt-0.5">•</span><span>${bullet}</span></li>`;
+                });
+                bulletListHTML += '</ul>';
+
+                stackContainer.innerHTML += `
+                    <div class="text-center group flex flex-col items-center w-full">
+                        <div class="max-w-3xl mx-auto mb-10">
+                            <span class="inline-block text-[11px] font-bold tracking-widest text-[#c77dff] uppercase bg-purple-950/40 border border-[#9d4edd]/30 px-3 py-1 rounded-md mb-3">${item.tag}</span>
+                            <h3 class="serif-font text-2xl md:text-4xl font-semibold mb-3 tracking-wide text-white group-hover:text-[#c77dff] transition duration-200 leading-snug">${item.title}</h3>
+                            <p class="text-xs md:text-base text-purple-200/80 font-normal leading-relaxed max-w-2xl mx-auto">${item.description}</p>
+                            ${bulletListHTML}
+                        </div>
+                        
+                        <div class="apple-glass p-4 transition-all duration-500 hover:border-[#9d4edd]/40 relative w-full flex justify-center ${isLandscape ? 'rounded-3xl' : 'max-w-[450px] rounded-[3.2rem]'}" style="z-index: 5;">
+                            <div class="bg-[#0b0813] overflow-hidden flex items-center justify-center shadow-inner border border-white/5 relative w-full ${imgFrameClass}">
+                                <img src="${item.image}" alt="${item.title}" class="w-full h-full object-contain block transition duration-700 ease-out" style="image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges;">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        renderFeatures();
+
+        // --- 6. FLOATING NOTES CANVAS ENGINE ---
+        const canvas = document.getElementById('notes-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        const noteTypes = ['♩', '♪', '♫', '♬', '∮', '𝄢', '𝄞'];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class NoteParticle {
+            constructor() {
+                this.reset();
+                this.y = Math.random() * canvas.height; 
+            }
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = canvas.height + 40;
+                this.size = Math.random() * 20 + 16; 
+                this.character = noteTypes[Math.floor(Math.random() * noteTypes.length)];
+                this.speedY = -(Math.random() * 0.5 + 0.3); 
+                this.speedX = Math.random() * 0.4 - 0.2; 
+                this.opacity = Math.random() * 0.25 + 0.15; 
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotationSpeed = Math.random() * 0.01 - 0.005;
+            }
+            update() {
+                this.y += this.speedY;
+                this.x += this.speedX;
+                this.rotation += this.rotationSpeed;
+                if (this.y < -40 || this.x < -40 || this.x > canvas.width + 40) {
+                    this.reset();
+                }
+            }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = '#c77dff';
+                ctx.fillStyle = `rgba(224, 172, 255, ${this.opacity})`;
+                ctx.font = `bold ${this.size}px sans-serif`;
+                ctx.fillText(this.character, 0, 0);
+                ctx.restore();
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            const count = Math.min(50, window.innerWidth / 25); 
+            for (let i = 0; i < count; i++) {
+                particles.push(new NoteParticle());
+            }
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            requestAnimationFrame(animateParticles);
+        }
+        initParticles();
+        animateParticles();
+    </script>
+</body>
+</html>
